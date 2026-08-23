@@ -1,0 +1,45 @@
+# RestoWatch — Cursor Rules
+
+## Project context
+RestoWatch is a three-party restaurant complaint and accountability system.
+Roles: `user` (complainant), `restaurant` (business owner), `admin` (government/health authority).
+Core object: a `complaint` that moves through a defined status lifecycle, fully auditable.
+
+## Tech stack (do not deviate without asking)
+- Backend: Node.js + Express
+- Database: PostgreSQL
+- ORM: Prisma
+- Frontend: React (Vite), plain CSS or Tailwind
+- Auth: JWT-based, role stored in token payload
+- Hosting target: Railway or Render
+
+## Architecture rules
+- Keep a single `complaints` table with a `status` enum. Do NOT create separate tables per role.
+- All three dashboards (user/restaurant/admin) are filtered views over the same complaint data — implement as query parameters, not separate endpoints unless permissions genuinely differ.
+- Every status change MUST write a row to `complaint_status_history` (actor_id, from_status, to_status, timestamp, notes). Never mutate status without logging.
+- Role-based access control lives in middleware, not scattered in route handlers. One `requireRole()` middleware, reused everywhere.
+- Complaint status values are fixed: `submitted`, `under_review`, `dismissed`, `action_taken`, `cancelled`, `closed`. Do not invent new statuses without updating architecture.md.
+
+## Coding conventions
+- Use async/await, never raw `.then()` chains.
+- All API responses follow `{ success: boolean, data?: ..., error?: string }`.
+- Validate all incoming request bodies (use zod or similar) before touching the database.
+- Never trust `role` or `user_id` from the request body — always derive from the authenticated JWT.
+- Write descriptive commit-sized functions; avoid god-functions handling multiple responsibilities.
+- No inline SQL — use Prisma queries only, to keep the schema as the single source of truth.
+
+## Security non-negotiables
+- Restaurants can only ever see complaints tied to their own restaurant_id.
+- Users can only see/cancel their own complaints, and only while status = `submitted`.
+- Only admin role can transition a complaint to `dismissed`, `action_taken`, or `closed`.
+- Sanitize all file/evidence uploads; store via signed URLs, never serve raw uploads directly.
+- Rate-limit complaint submission endpoint to prevent spam/abuse.
+
+## What NOT to do
+- Don't scaffold a new microservice per role — this is a monolith for v1.
+- Don't add a UI framework beyond what's specified without asking first.
+- Don't invent extra complaint statuses, permissions, or tables not listed in architecture.md.
+- Don't skip the status history log, even for "minor" or automated transitions.
+
+## When unsure
+Ask before assuming — especially around permissions, status transitions, or schema changes. Reference prd.md and architecture.md as the source of truth before generating new features.

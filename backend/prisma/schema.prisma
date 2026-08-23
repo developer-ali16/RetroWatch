@@ -1,0 +1,77 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model User {
+  id            String    @id @default(uuid())
+  name          String
+  email         String    @unique
+  password_hash String
+  role          String    // "user", "restaurant", "admin"
+  created_at    DateTime  @default(now())
+
+  owned_restaurants Restaurant[]
+  complaints        Complaint[]
+  status_histories  ComplaintStatusHistory[]
+}
+
+model Restaurant {
+  id             String    @id @default(uuid())
+  name           String
+  address        String
+  owner_id       String
+  verified       Boolean   @default(false)
+  current_rating String?   @default("N/A")
+  created_at     DateTime  @default(now())
+
+  owner      User                @relation(fields: [owner_id], references: [id])
+  complaints Complaint[]
+  responses  ComplaintResponse[]
+}
+
+model Complaint {
+  id            String   @id @default(uuid())
+  user_id       String
+  restaurant_id String
+  category      String   // "hygiene", "food_quality", "false_advertising", "other"
+  description   String   @db.Text
+  evidence_urls String[] @default([])
+  status        String   @default("submitted") // "submitted", "under_review", "dismissed", "action_taken", "cancelled", "closed"
+  created_at    DateTime @default(now())
+  updated_at    DateTime @updatedAt
+
+  user       User                     @relation(fields: [user_id], references: [id])
+  restaurant Restaurant               @relation(fields: [restaurant_id], references: [id])
+  responses  ComplaintResponse[]
+  history    ComplaintStatusHistory[]
+}
+
+model ComplaintResponse {
+  id            String   @id @default(uuid())
+  complaint_id  String
+  restaurant_id String
+  response_text String   @db.Text
+  evidence_urls String[] @default([])
+  created_at    DateTime @default(now())
+
+  complaint  Complaint  @relation(fields: [complaint_id], references: [id])
+  restaurant Restaurant @relation(fields: [restaurant_id], references: [id])
+}
+
+model ComplaintStatusHistory {
+  id           String   @id @default(uuid())
+  complaint_id String
+  actor_id     String
+  from_status  String?
+  to_status    String
+  notes        String   @db.Text
+  created_at   DateTime @default(now())
+
+  complaint Complaint @relation(fields: [complaint_id], references: [id])
+  actor     User      @relation(fields: [actor_id], references: [id])
+}
